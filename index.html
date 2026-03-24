@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LLM Router</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            margin: 0;
+            padding: 0;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 30px auto;
+            padding: 20px;
+        }
+
+        .card {
+            background: #1e293b;
+            border-radius: 14px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        textarea, select, button {
+            width: 100%;
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px solid #334155;
+            background: #0f172a;
+            color: #e2e8f0;
+            margin-top: 8px;
+            margin-bottom: 16px;
+        }
+
+        button {
+            background: #2563eb;
+            border: none;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .metric {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 12px;
+        }
+
+        pre {
+            white-space: pre-wrap;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 12px;
+        }
+
+        ul {
+            padding-left: 20px;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <!-- TITLE -->
+    <div class="card">
+        <h1>Intelligent AI Model Routing System</h1>
+        <p>Stateful • Cost-Aware • Explainable • Override Enabled</p>
+    </div>
+
+    <!-- 🔥 NEW: DECISION SUMMARY -->
+    <div class="card">
+        <h3>🧠 System Decision Summary</h3>
+
+        <div class="grid">
+            <div class="metric">
+                <strong>Selected Model</strong>
+                <span id="summary_model">-</span>
+            </div>
+
+            <div class="metric">
+                <strong>Mode</strong>
+                <span id="summary_mode">-</span>
+            </div>
+
+            <div class="metric">
+                <strong>State</strong>
+                <span id="summary_state">-</span>
+            </div>
+
+            <div class="metric">
+                <strong>Manual Override</strong>
+                <span id="summary_override">-</span>
+            </div>
+        </div>
+
+        <h4>Why this decision?</h4>
+        <ul id="summary_reason"></ul>
+    </div>
+
+    <!-- INPUT -->
+    <div class="card">
+        <textarea id="prompt" rows="4" placeholder="Enter your prompt"></textarea>
+
+        <label>Mode</label>
+        <select id="mode">
+            <option value="free">free</option>
+            <option value="balanced" selected>balanced</option>
+            <option value="performance">performance</option>
+        </select>
+
+        <label>Manual Override</label>
+        <select id="manual_model">
+            <option value="">Auto</option>
+            <option value="gpt-free">gpt-free</option>
+            <option value="gemini-free">gemini-free</option>
+            <option value="claude-paid">claude-paid</option>
+            <option value="openai-real">openai-real</option>
+            <option value="gemini-real">gemini-real</option>
+        </select>
+
+        <button onclick="sendChat()">Send</button>
+        <button onclick="resetSystem()">Reset</button>
+    </div>
+
+    <!-- RESULT -->
+    <div class="card">
+        <h3>Routing Result</h3>
+
+        <div class="grid">
+            <div class="metric"><strong>Selected Model</strong><span id="selected_model">-</span></div>
+            <div class="metric"><strong>State</strong><span id="derived_state">-</span></div>
+            <div class="metric"><strong>Base Score</strong><span id="base_score">-</span></div>
+            <div class="metric"><strong>Adjusted Score</strong><span id="adjusted_score">-</span></div>
+        </div>
+    </div>
+
+    <!-- RESPONSE -->
+    <div class="card">
+        <h3>Response</h3>
+        <pre id="response">-</pre>
+    </div>
+
+    <!-- USAGE -->
+    <div class="card">
+        <h3>Usage</h3>
+
+        <div class="grid">
+            <div class="metric"><strong>Input</strong><span id="input_tokens">-</span></div>
+            <div class="metric"><strong>Output</strong><span id="output_tokens">-</span></div>
+            <div class="metric"><strong>Total</strong><span id="total_request_tokens">-</span></div>
+            <div class="metric"><strong>Remaining</strong><span id="remaining_tokens">-</span></div>
+        </div>
+    </div>
+
+    <!-- ROUTING REASON -->
+    <div class="card">
+        <h3>Routing Reason</h3>
+        <ul id="routing_reason"></ul>
+    </div>
+
+</div>
+
+<script>
+async function sendChat() {
+
+    const prompt = document.getElementById("prompt").value;
+    const mode = document.getElementById("mode").value;
+    const manual_model = document.getElementById("manual_model").value;
+
+    const response = await fetch("/chat", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            prompt: prompt,
+            mode: mode,
+            manual_model: manual_model
+        })
+    });
+
+    const data = await response.json();
+
+    // Summary
+    document.getElementById("summary_model").textContent = data.selected_model;
+    document.getElementById("summary_mode").textContent = data.mode;
+    document.getElementById("summary_state").textContent = data.derived_state;
+    document.getElementById("summary_override").textContent =
+        data.manual_model ? data.manual_model : "Auto";
+
+    const summaryList = document.getElementById("summary_reason");
+    summaryList.innerHTML = "";
+    data.routing_reason.slice(0, 3).forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        summaryList.appendChild(li);
+    });
+
+    // Main result
+    document.getElementById("selected_model").textContent = data.selected_model;
+    document.getElementById("derived_state").textContent = data.derived_state;
+    document.getElementById("base_score").textContent = data.base_score;
+    document.getElementById("adjusted_score").textContent = data.adjusted_score;
+
+    document.getElementById("response").textContent = data.response;
+
+    document.getElementById("input_tokens").textContent = data.usage.input_tokens;
+    document.getElementById("output_tokens").textContent = data.usage.output_tokens;
+    document.getElementById("total_request_tokens").textContent = data.usage.total_request_tokens;
+    document.getElementById("remaining_tokens").textContent = data.usage.remaining_tokens;
+
+    const reasonList = document.getElementById("routing_reason");
+    reasonList.innerHTML = "";
+    data.routing_reason.forEach(r => {
+        const li = document.createElement("li");
+        li.textContent = r;
+        reasonList.appendChild(li);
+    });
+}
+
+async function resetSystem() {
+    await fetch("/reset", {method: "POST"});
+    location.reload();
+}
+</script>
+
+</body>
+</html>
